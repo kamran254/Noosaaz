@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import sys
-from collections.abc import Sequence
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from . import __version__
 from .analyzer import RULES, Severity, scan
 from .report import to_json, to_text
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 EXIT_OK = 0
 EXIT_FINDINGS = 1
@@ -51,10 +55,8 @@ def _use_utf8_stdout() -> None:
     # Windows consoles default to a legacy code page and would crash on Persian text.
     reconfigure = getattr(sys.stdout, "reconfigure", None)
     if reconfigure is not None:
-        try:
+        with contextlib.suppress(OSError, ValueError):
             reconfigure(encoding="utf-8")
-        except (OSError, ValueError):
-            pass
 
 
 def _cmd_rules() -> int:
@@ -83,6 +85,7 @@ def _cmd_scan(args: argparse.Namespace) -> int:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    """Run the ``nowsaz`` command and return its exit status."""
     _use_utf8_stdout()
     args = _build_parser().parse_args(argv)
     if args.command == "rules":

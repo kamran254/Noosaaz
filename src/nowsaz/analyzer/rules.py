@@ -17,17 +17,22 @@ from .scanner import SourceFile
 
 
 class Severity(StrEnum):
+    """How likely a finding is to break Persian behavior during migration."""
+
     LOW = "low"
     MEDIUM = "medium"
     HIGH = "high"
 
     @property
     def rank(self) -> int:
+        """Numeric order for comparisons: low=1, medium=2, high=3."""
         return {"low": 1, "medium": 2, "high": 3}[self.value]
 
 
 @dataclass(frozen=True)
 class Finding:
+    """One risk found at one line of one file."""
+
     path: str
     line: int
     rule: str
@@ -42,6 +47,8 @@ Check = Callable[[SourceFile, LexResult], Iterable[RawFinding]]
 
 @dataclass(frozen=True)
 class Rule:
+    """A risk rule: its ID, severity, English and Persian titles and its check."""
+
     id: str
     severity: Severity
     title: str
@@ -64,6 +71,7 @@ _PERSIAN_CODE_RANGES = (
 
 
 def is_persian_code(value: int) -> bool:
+    """Return whether a character code is in a Persian/Arabic Unicode block or is ZWNJ/ZWJ."""
     return any(lo <= value <= hi for lo, hi in _PERSIAN_CODE_RANGES)
 
 
@@ -92,6 +100,7 @@ def _parse_int(token: str) -> int:
 
 
 def check_enc001(src: SourceFile, lx: LexResult) -> Iterator[RawFinding]:
+    """Flag a file that is not UTF-8 and was decoded as Windows-1256."""
     if src.encoding == "cp1256":
         yield (
             src.first_non_ascii_line or 1,
@@ -106,6 +115,7 @@ _ENC002_STR = re.compile(r"\b(windows-1256|cp-?1256|arabic_charset)\b", re.IGNOR
 
 
 def check_enc002(src: SourceFile, lx: LexResult) -> Iterator[RawFinding]:
+    """Flag references to legacy code pages and ANSI strings."""
     for line, m in _code_line_matches(lx, _ENC002_CODE):
         yield line, f"Legacy code page or ANSI string reference: {m.group(1)}"
     for s in lx.strings:
@@ -119,6 +129,7 @@ _ENC003_TEXT = re.compile(r"iran\s*system|ایران\s*سیستم", re.IGNORECAS
 
 
 def check_enc003(src: SourceFile, lx: LexResult) -> Iterator[RawFinding]:
+    """Flag Iran System conversion tables, functions and mentions."""
     for line, m in _code_line_matches(lx, _ENC003_CODE):
         yield line, f"Iran System conversion table or function: {m.group(0)}"
     texts = [(s.line, s.value) for s in lx.strings] + [(c.line, c.text) for c in lx.comments]
@@ -133,6 +144,7 @@ _ARABIC_LETTERS = {"ي": "Arabic Yeh 'ي' (U+064A)", "ك": "Arabic Kaf 'ك' (U+0
 
 
 def check_chr001(src: SourceFile, lx: LexResult) -> Iterator[RawFinding]:
+    """Flag Arabic Yeh and Kaf typed into string literals."""
     for s in lx.strings:
         found = [name for ch, name in _ARABIC_LETTERS.items() if ch in s.value]
         if found:
@@ -145,6 +157,7 @@ _CHR_FUNC = re.compile(
 
 
 def check_chr002(src: SourceFile, lx: LexResult) -> Iterator[RawFinding]:
+    """Flag Persian/Arabic characters built from ``#NNNN`` or ``Chr(NNNN)``."""
     # In .dfm files every non-ASCII character is stored as #NNNN; that is
     # the file format, not a risk in the code.
     if src.is_form:
@@ -170,6 +183,7 @@ _DATE001 = re.compile(
 
 
 def check_date001(src: SourceFile, lx: LexResult) -> Iterator[RawFinding]:
+    """Flag hand-written Shamsi date functions and variables."""
     for line, m in _code_line_matches(lx, _DATE001):
         yield line, f"Shamsi date function or variable: {m.group(0)}"
 
@@ -187,18 +201,20 @@ _FINGLISH_MONTHS = re.compile(
 # تیر، مهر and دی are also everyday words, so alone they are not enough.
 _MONTHS_CLEAR = ("فروردین", "اردیبهشت", "خرداد", "مرداد", "شهریور", "آبان", "آذر", "بهمن", "اسفند")
 _MONTHS_AMBIGUOUS = ("تیر", "مهر", "دی")
+_MIN_AMBIGUOUS_MONTHS = 2
 
 
 def _persian_month_names(text: str) -> list[str]:
     words = set(re.findall(r"[؀-ۿ]+", text.replace("ي", "ی")))
     clear = [m for m in _MONTHS_CLEAR if m in words]
     ambiguous = [m for m in _MONTHS_AMBIGUOUS if m in words]
-    if clear or len(ambiguous) >= 2:
+    if clear or len(ambiguous) >= _MIN_AMBIGUOUS_MONTHS:
         return clear + ambiguous
     return []
 
 
 def check_date002(src: SourceFile, lx: LexResult) -> Iterator[RawFinding]:
+    """Flag leap-year logic and Shamsi month names."""
     lines = lx.code_lines()
     for number, text in enumerate(lines, start=1):
         if _MOD33.search(text):
@@ -229,6 +245,7 @@ _DIGIT_CONSTANTS = re.compile(r"(?<![\w$])(1776|1785|1632|1641|1728|1584|\$0?6[F
 
 
 def check_num001(src: SourceFile, lx: LexResult) -> Iterator[RawFinding]:
+    """Flag Persian/Arabic-Indic digits and digit-conversion constants."""
     for s in lx.strings:
         if _PERSIAN_DIGITS.search(s.value):
             yield s.line, "Persian or Arabic-Indic digits in string"
@@ -249,6 +266,7 @@ _STR_CALL = re.compile(
 
 
 def check_str001(src: SourceFile, lx: LexResult) -> Iterator[RawFinding]:
+    """Flag byte-based string functions on AnsiString in files with Persian text."""
     if src.is_form or not _has_persian_text(src, lx):
         return
     names: set[str] = set()
@@ -263,7 +281,10 @@ def check_str001(src: SourceFile, lx: LexResult) -> Iterator[RawFinding]:
             if hit:
                 yield (
                     number,
-                    (f"{m.group(1)}() on AnsiString '{hit[0]}' counts bytes, not Persian letters"),
+                    (
+                        f"{m.group(1)}() on AnsiString '{hit[0]}' works on bytes; it only "
+                        "matches Persian letters while the text stays in Windows-1256"
+                    ),
                 )
                 break
 
@@ -280,6 +301,7 @@ _CMP001 = re.compile(
 
 
 def check_cmp001(src: SourceFile, lx: LexResult) -> Iterator[RawFinding]:
+    """Flag text comparison and sorting, which depend on collation."""
     for line, m in _code_line_matches(lx, _CMP001):
         yield line, f"Text comparison or sorting: {m.group(0).lstrip('.')}"
 
@@ -288,6 +310,7 @@ _RTL001 = re.compile(r"\bBiDiMode\b|\bbdRightToLeft\w*", re.IGNORECASE)
 
 
 def check_rtl001(src: SourceFile, lx: LexResult) -> Iterator[RawFinding]:
+    """Flag right-to-left layout settings."""
     for line, m in _code_line_matches(lx, _RTL001):
         yield line, f"Right-to-left layout setting: {m.group(0)}"
 
@@ -297,6 +320,7 @@ _SQL001 = re.compile(r"\b(?:Arabic|Persian)_(?!CHARSET\b)\w+", re.IGNORECASE)
 
 
 def check_sql001(src: SourceFile, lx: LexResult) -> Iterator[RawFinding]:
+    """Flag Arabic or Persian collations in SQL strings."""
     for s in lx.strings:
         m = _SQL001.search(s.value)
         if m:
@@ -390,8 +414,11 @@ RULES: tuple[Rule, ...] = (
 
 RULES_BY_ID = {rule.id: rule for rule in RULES}
 
+_MAX_SNIPPET = 160
+
 
 def run_rules(src: SourceFile, lx: LexResult, rules: Iterable[Rule] = RULES) -> list[Finding]:
+    """Run ``rules`` on one file, keep one finding per rule and line, and sort them."""
     findings: list[Finding] = []
     lines = src.lines
     for rule in rules:
@@ -401,8 +428,8 @@ def run_rules(src: SourceFile, lx: LexResult, rules: Iterable[Rule] = RULES) -> 
                 continue
             seen.add(line)
             snippet = lines[line - 1].strip() if 0 < line <= len(lines) else ""
-            if len(snippet) > 160:
-                snippet = snippet[:157] + "..."
+            if len(snippet) > _MAX_SNIPPET:
+                snippet = snippet[: _MAX_SNIPPET - 3] + "..."
             findings.append(Finding(src.rel, line, rule.id, rule.severity, message, snippet))
     findings.sort(key=lambda f: (f.path, f.line, f.rule))
     return findings

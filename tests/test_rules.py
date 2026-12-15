@@ -118,7 +118,8 @@ def test_chr001_negative(code: str) -> None:
 
 def test_chr001_message_names_both_letters() -> None:
     [finding] = [f for f in findings_for("S := 'كي';") if f.rule == "CHR001"]
-    assert "Yeh" in finding.message and "Kaf" in finding.message
+    assert "Yeh" in finding.message
+    assert "Kaf" in finding.message
 
 
 # CHR002 ------------------------------------------------------------------

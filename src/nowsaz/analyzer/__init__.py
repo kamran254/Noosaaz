@@ -25,12 +25,15 @@ __all__ = [
 
 @dataclass
 class ScanResult:
+    """Everything one scan found."""
+
     root: Path
     files: list[SourceFile] = field(default_factory=list)
     skipped: list[Skipped] = field(default_factory=list)
     findings: list[Finding] = field(default_factory=list)
 
     def counts(self) -> dict[str, int]:
+        """Number of findings per severity, plus ``total``."""
         counts = {s.value: 0 for s in sorted(Severity, key=lambda s: -s.rank)}
         for f in self.findings:
             counts[f.severity.value] += 1
@@ -39,6 +42,7 @@ class ScanResult:
 
 
 def scan_source(src: SourceFile, rules: list[Rule] | None = None) -> list[Finding]:
+    """Run the rules (all of them by default) on one decoded file."""
     return run_rules(src, lex(src.text), RULES if rules is None else rules)
 
 
