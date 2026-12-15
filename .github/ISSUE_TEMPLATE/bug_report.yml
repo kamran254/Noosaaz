@@ -1,0 +1,30 @@
+name: Bug report
+description: Report a wrong, missing or crashing result
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you ran, what you expected, and what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: sample
+    attributes:
+      label: Minimal Delphi sample
+      description: The smallest snippet that reproduces it. Remove anything confidential.
+      render: pascal
+  - type: input
+    id: version
+    attributes:
+      label: Nowsaz version
+      placeholder: "output of `nowsaz --version`"
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: OS and Python version
+    validations:
+      required: true
