@@ -1,0 +1,3 @@
+* text=auto eol=lf
+# Kept byte-for-byte in Windows-1256 with CRLF line endings, as Delphi 7 saved it.
+examples/delphi/Legacy1256.pas -text

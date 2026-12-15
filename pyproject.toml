@@ -1,0 +1,68 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nowsaz"
+dynamic = ["version"]
+description = "Migrate legacy Persian (Delphi) software with AI and prove, with tests, that its Persian behaviour did not change."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+keywords = ["delphi", "persian", "farsi", "migration", "legacy", "static-analysis", "jalali", "shamsi"]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Natural Language :: Persian",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Quality Assurance",
+]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-cov>=5", "ruff>=0.6", "mypy>=1.11"]
+
+[project.scripts]
+nowsaz = "nowsaz.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/kamran254/Noosaaz"
+Issues = "https://github.com/kamran254/Noosaaz/issues"
+
+[tool.setuptools.dynamic]
+version = { attr = "nowsaz.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"]  # Persian/Arabic letters in strings and comments are intended
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+files = ["src", "tests"]
+
+[tool.coverage.run]
+branch = true
+source = ["nowsaz"]
+omit = ["*/nowsaz/__main__.py"]
+
+[tool.coverage.report]
+fail_under = 95
+show_missing = true
+exclude_also = ['if __name__ == "__main__":']
