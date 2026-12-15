@@ -29,6 +29,7 @@ def test_scan_json_report(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["scan", str(EXAMPLES), "--json"]) == EXIT_OK
     data = json.loads(capsys.readouterr().out)
     assert data["tool"] == "nowsaz"
+    assert data["schema_version"] == 1
     assert data["version"] == __version__
     assert data["files_scanned"] == 7
     assert data["summary"]["total"] == len(data["findings"])

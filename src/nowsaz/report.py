@@ -8,9 +8,14 @@ from typing import Any
 from . import __version__
 from .analyzer import RULES_BY_ID, ScanResult
 
+# Bump on any breaking change to the JSON report; see docs/json-format.md.
+SCHEMA_VERSION = 1
+
 
 def to_dict(result: ScanResult) -> dict[str, Any]:
+    """Build the JSON report structure (schema documented in docs/json-format.md)."""
     return {
+        "schema_version": SCHEMA_VERSION,
         "tool": "nowsaz",
         "version": __version__,
         "root": result.root.as_posix(),
@@ -33,18 +38,19 @@ def to_dict(result: ScanResult) -> dict[str, Any]:
 
 
 def to_json(result: ScanResult) -> str:
+    """Render the report as UTF-8-friendly, indented JSON."""
     return json.dumps(to_dict(result), ensure_ascii=False, indent=2)
 
 
 def to_text(result: ScanResult, lang: str = "en") -> str:
+    """Render the report for a terminal; ``lang="fa"`` shows Persian rule titles."""
     out: list[str] = []
     for f in result.findings:
         message = RULES_BY_ID[f.rule].title_fa if lang == "fa" else f.message
         out.append(f"{f.path}:{f.line}: {f.severity.value.upper():<6} {f.rule:<7} {message}")
         if f.snippet:
             out.append(f"    {f.snippet}")
-    for s in result.skipped:
-        out.append(f"{s.rel}: skipped ({s.reason})")
+    out.extend(f"{s.rel}: skipped ({s.reason})" for s in result.skipped)
     c = result.counts()
     if out:
         out.append("")

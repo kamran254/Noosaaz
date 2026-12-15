@@ -73,3 +73,33 @@ def test_scan_single_file(examples_dir: Path) -> None:
 def test_scan_missing_path_raises(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError):
         scan(tmp_path / "missing")
+
+
+def test_oversized_file_is_skipped(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("nowsaz.analyzer.scanner.MAX_FILE_BYTES", 10)
+    big = tmp_path / "Big.pas"
+    big.write_text("unit Big; interface implementation end.", encoding="ascii")
+    item = read_source(big, "Big.pas")
+    assert isinstance(item, Skipped)
+    assert "larger than" in item.reason
+
+
+def test_unreadable_file_is_skipped(tmp_path: Path) -> None:
+    item = read_source(tmp_path / "Gone.pas", "Gone.pas")
+    assert isinstance(item, Skipped)
+    assert item.reason.startswith("cannot read")
+
+
+def test_symlinks_are_not_followed(tmp_path: Path) -> None:
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "Secret.pas").write_text("unit Secret;", encoding="ascii")
+    root = tmp_path / "root"
+    root.mkdir()
+    (root / "Real.pas").write_text("unit Real;", encoding="ascii")
+    try:
+        (root / "Link.pas").symlink_to(outside / "Secret.pas")
+        (root / "linkdir").symlink_to(outside, target_is_directory=True)
+    except OSError:
+        pytest.skip("this platform cannot create symlinks")
+    assert [p.name for p in iter_source_paths(root)] == ["Real.pas"]
